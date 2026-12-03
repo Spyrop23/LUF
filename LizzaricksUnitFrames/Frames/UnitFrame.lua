@@ -122,7 +122,10 @@ local function buildRegions(f)
     f.portrait2D = f:CreateTexture(nil, "ARTWORK")
     f.portrait2D:SetTexCoord(0.1, 0.9, 0.1, 0.9)
     -- a model that arrives late replaces the 2D stand-in (UF.UpdatePortrait)
-    f.portrait3D:SetScript("OnModelLoaded", function() UF.PortraitFallback(f, false) end)
+    f.portrait3D:SetScript("OnModelLoaded", function()
+        f.portraitLoaded = true
+        UF.PortraitFallback(f, false)
+    end)
 
     if f.key == "pet" then
         -- On its own frame so it draws above the bars and the 3D model.
@@ -450,9 +453,24 @@ local function readableFlag(v)
     return ns.CanRead(v) and v
 end
 
+-- Dead or a ghost (readable only): the client still reports some health
+-- (and mana) for them, so the bars are emptied and greyed, as in Luna.
+local function isDead(unit)
+    local okD, dead = pcall(UnitIsDead, unit)
+    if okD and readableFlag(dead) then return true end
+    local okG, ghost = pcall(UnitIsGhost, unit)
+    return okG and readableFlag(ghost) and true or false
+end
+UF.IsDead = isDead
+
 local function updateHealthBar(f)
     local unit, bar, bdb = f.unit, f.healthBar, f.db.healthBar
     ns.SetHealthFill(bar, unit)
+    if isDead(unit) then
+        bar:SetValue(0)
+        applyColor(bar, ns.colors.offline, bdb.backgroundAlpha)
+        return
+    end
 
     if not readableFlag(UnitIsConnected(unit)) then
         applyColor(bar, ns.colors.offline, bdb.backgroundAlpha)
@@ -515,6 +533,11 @@ function UF.UpdatePower(f)
     if f.db.powerBar.enabled == false then return end
     local unit, bar = f.unit, f.powerBar
     ns.SetPowerFill(bar, unit)
+    if isDead(unit) then
+        bar:SetValue(0)
+        applyColor(bar, ns.colors.offline, f.db.powerBar.backgroundAlpha)
+        return
+    end
     applyColor(bar, ns.PowerColor(unit), f.db.powerBar.backgroundAlpha)
 end
 
@@ -612,10 +635,14 @@ function UF.UpdatePortrait(f)
             p:SetCamDistanceScale(1)
             p:SetPortraitZoom(1)
             p:SetPosition(0, 0, 0)
+            f.portraitLoaded = false
             p:SetUnit(f.unit)
-            -- models load in the background: look again a moment later
-            C_Timer.After(1, function()
-                if f.portrait == p and f.portraitState == state and modelMissing(p) then
+            -- models load in the background: look again a moment later. Only
+            -- a model that never loaded counts as missing: a character's
+            -- model has no file ID of its own, and right after login the
+            -- models take longer than a second.
+            C_Timer.After(2, function()
+                if f.portrait == p and f.portraitState == state and not f.portraitLoaded and modelMissing(p) then
                     UF.PortraitFallback(f, true)
                 end
             end)

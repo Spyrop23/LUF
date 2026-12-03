@@ -106,6 +106,14 @@ function Widget:AddAuraGroup(key, filterString, opts)
     opts.initializeFrame(button)   -- the engine builds buttons at once
 end
 function Widget:SetUnit(u) self.unitSet = u end
+function Widget:SetDurationText(fs, opts) self.durationText, self.durationOptions = fs, opts; return true end
+function Widget:AddItemEnchantment(slot, opts)
+    self.enchants = self.enchants or {}
+    local button = newWidget("AuraButton")
+    self.enchants[slot] = { button = button, hidePermanent = opts.hidePermanent }
+    opts.initializeFrame(button)
+    return button
+end
 function Widget:AddAuraSlot(key, filterString, opts)
     assert(type(filterString) == "string" and filterString ~= "", "slot filter")
     assert(not self.unitSet, "slot added after SetUnit")
@@ -141,6 +149,7 @@ AuraUtil = {
 AnchorUtil = { FlowDirection = { Left = -1, Right = 1, Up = 1, Down = -1 } }
 AuraContainerSortMethod = { Default = 0 }
 AuraContainerSortDirection = { Normal = 0 }
+AuraContainerItemEnchantmentSlot = { MainHand = 0, OffHand = 1, Ranged = 2 }
 
 -- API --------------------------------------------------------------------
 STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
@@ -149,13 +158,18 @@ Enum = {
     StatusBarInterpolation = { Immediate = 0 },
     CustomAuraButtonDispelTypeTextureStyle = { PreserveAsset = 3 },
     LootMethod = { Masterlooter = 2 },
+    DurationTextBindingProperty = { RemainingDuration = 0 },
+    LuaCurveType = { Step = 1 },
 }
 CurveConstants = { ScaleTo100 = { curve = true } }
 C_SwingTimer = {}
 C_AddOns = { GetAddOnMetadata = function() return "0.2.0" end }
 C_Timer = { After = function(_, fn) fn() end }
 C_CurveUtil = { CreateColorCurve = function()
-    return { AddPoint = function() end }
+    local c = { points = {} }
+    function c:AddPoint(x, color) table.insert(self.points, { x, color }) end
+    function c:SetType(t) self.type = t end
+    return c
 end }
 Settings = {
     RegisterCanvasLayoutCategory = function() return {} end,
@@ -1315,8 +1329,9 @@ end
 
 -- class colour with a secret class (target of an NPC's target): the client's colour object
 do
-    local unitClass, unitIsPlayer = UnitClass, UnitIsPlayer
+    local unitClass, unitIsPlayer, unitIsDead = UnitClass, UnitIsPlayer, UnitIsDead
     local cc = C_ClassColor
+    UnitIsDead = function() return false end   -- the mock's target of target is dead
     UnitClass = function(u) if u == "targettarget" then return secret("Mage"), secret("MAGE") end return unitClass(u) end
     UnitIsPlayer = function(u) if u == "targettarget" then return true end return unitIsPlayer(u) end
     C_ClassColor = { GetClassColor = function(token)
@@ -1332,8 +1347,65 @@ do
     local fs = tot.healthBar.text.center
     ns.Tags.Render(fs, "[classcolor][name]", "targettarget")
     assert(fs.text and fs.text:find("^|cff3fc7eb"), "classcolor tag: " .. tostring(fs.text))
-    UnitClass, UnitIsPlayer, C_ClassColor = unitClass, unitIsPlayer, cc
+    UnitClass, UnitIsPlayer, C_ClassColor, UnitIsDead = unitClass, unitIsPlayer, cc, unitIsDead
     ns.UF.UpdateHealth(tot)
+end
+
+-- a dead unit: empty, grey bars (the client still reports some health/mana)
+do
+    local tot = ns.UF.frames.targettarget
+    ns.UF.UpdateHealth(tot)
+    ns.UF.UpdatePower(tot)
+    local grey = ns.colors.offline
+    local hc = tot.healthBar.statusColor or tot.healthBar.color
+    assert(reveal(tot.healthBar.value) == 0 and hc and hc[1] == grey[1], "dead: empty grey health bar")
+    if ns.db.units.targettarget.powerBar.enabled ~= false then
+        assert(reveal(tot.powerBar.value) == 0, "dead: empty power bar")
+    end
+end
+
+-- aura timers: yellow, red in the last 5 seconds (a step curve the client
+-- evaluates), on a layer above the swipe; weapon enchants before the buffs
+-- on the player; auras on raid frames
+do
+    local pdb = ns.db.units.player.auras
+    local was = { pdb.buffs, pdb.debuffs }
+    pdb.buffs, pdb.debuffs = true, true
+    ns:ApplyKey("player")
+    local pf = ns.UF.frames.player
+    local c = pf.auraContainer
+    local button = c and c.groups.buffs.button
+    local opts = button and button.durationOptions
+    assert(opts and opts.textColor and opts.textColor.property == 0, "timer colour bound to the time left")
+    local pts = opts.textColor.curve.points
+    assert(opts.textColor.curve.type == 1 and pts[1][1] == 0 and pts[2][1] == 5, "step curve: red below 5 s, then yellow")
+    assert(c.enchants and c.enchants[0] and c.enchants[1] and c.enchants[2] and c.enchants[0].hidePermanent,
+        "weapon enchants (main hand, off hand, ranged; temporary only)")
+    pdb.weaponEnchants = false
+    ns:ApplyKey("player")
+    assert(not pf.auraContainer.enchants, "weapon enchants off")
+    pdb.weaponEnchants, pdb.timerColors = true, false
+    ns:ApplyKey("player")
+    local b2 = pf.auraContainer.groups.buffs.button
+    assert(b2.durationOptions and not b2.durationOptions.textColor, "timer colours off")
+    pdb.timerColors = true
+    pdb.buffs, pdb.debuffs = was[1], was[2]
+    ns:ApplyKey("player")
+    -- raid frames have auras now (off by default, small)
+    assert(ns.Auras.supported.raid and ns.db.units.raid.auras.size == 12 and not ns.db.units.raid.auras.buffs, "raid auras")
+end
+
+-- [rested]: the rested experience as in Luna, nothing without rest
+do
+    local fs = ns.UF.frames.player.healthBar.text.center
+    ns.Tags.Render(fs, "[xp][rested]", "player")
+    assert(fs.text and fs.text:find("%(%+400%)$"), "rested experience: " .. tostring(fs.text))
+    local exhaustion = GetXPExhaustion
+    GetXPExhaustion = function() return nil end
+    ns.Tags.Render(fs, "[xp][rested]", "player")
+    assert(fs.text and not fs.text:find("%("), "no rest: nothing: " .. tostring(fs.text))
+    GetXPExhaustion = exhaustion
+    assert(ns.db.units.player.tags.xpBar.center == "[xp][rested] [percxp]", "default experience text shows the rest")
 end
 
 -- pet cast bar (Fire Bolt, Seduction ...)

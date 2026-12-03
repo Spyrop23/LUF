@@ -282,6 +282,12 @@ Tags.methods = {
         local cur, max = UnitXP("player"), UnitXPMax("player")
         return "%s/%s", AbbreviateNumbers(cur), AbbreviateNumbers(max)
     end,
+    -- rested experience as in Luna: "(+4.2K)", nothing without rest
+    rested = function()
+        local rest = GetXPExhaustion and GetXPExhaustion()
+        if not readable(rest) or not rest or rest <= 0 then return EMPTY end
+        return "(+%s)", AbbreviateNumbers(rest)
+    end,
     xppet = function()
         if not GetPetExperience then return EMPTY end
         local cur, max = GetPetExperience()
@@ -373,6 +379,7 @@ Tags.help = {
     { "loyalty", "Pet loyalty level" },
     { "xp", "Experience/needed (player)" },
     { "percxp", "Experience in percent (player)" },
+    { "rested", "Rested experience, e.g. (+4.2K) (player)" },
     { "xppet", "Pet experience/needed" },
     { "percxppet", "Pet experience in percent" },
     { "classcolor", "Starts the class colour" },

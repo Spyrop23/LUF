@@ -89,11 +89,13 @@ local function unitDefaults(o)
             buffX = 0, buffY = 0, debuffX = 0, debuffY = 0,   -- offsets of the blocks
             durationPosition = "BELOW",   -- time left: BELOW / INSIDE / ABOVE the icon
             duration = true, swipe = true, dispelColors = true,
+            timerColors = true,      -- Luna: yellow, red in the last 5 seconds
+            weaponEnchants = true,   -- player: poisons, sharpening stones ... before the buffs
         },
         tags = {
             healthBar = { size = 10, left = "[name]", center = "", right = "[smarthealth]" },
             powerBar  = { size = 10, left = "[levelcolor][level][shortclassification] [classcolor][smartclass]", center = "", right = "[pp]/[maxpp]" },
-            xpBar     = { size = 8, left = "", center = "[xp] [percxp]", right = "" },
+            xpBar     = { size = 8, left = "", center = "[xp][rested] [percxp]", right = "" },
             druidBar  = { size = 8, left = "", center = "[mana]/[maxmana]", right = "" },
             emptyBar  = { size = 10, left = "", center = "[name]", right = "" },
         },
@@ -199,6 +201,8 @@ ns.defaults = {
         })),
         raid = unitDefaults(small({
             x = 10, y = -420, width = 60, height = 30, spacing = 2, groupSpacing = 4,
+            -- auras off as everywhere; small when turned on (raid frames are small)
+            auras = { size = 12, debuffSize = 14, maxBuffs = 6, maxDebuffs = 4, perRow = 4, spacing = 1 },
             groupDirection = "DOWN", groupsPerRow = 8, separateGroups = false,
             showInParty = false, hidePartyFrames = true,   -- Luna: raid frames in a party
             healthBar = { weight = 8 },
@@ -284,6 +288,14 @@ function ns:SetProfile(name)
         self.db.migrated030 = true
         if self.db.units.pet.healthBar.colorType == "class" then
             self.db.units.pet.healthBar.colorType = "happiness"
+        end
+    end
+    -- 0.17.12: the experience text shows the rested part, as in Luna
+    if not self.db.migrated01712 then
+        self.db.migrated01712 = true
+        for _, u in pairs(self.db.units) do
+            local t = u.tags and u.tags.xpBar
+            if t and t.center == "[xp] [percxp]" then t.center = "[xp][rested] [percxp]" end
         end
     end
     -- 0.17.9: the PvP flag is on by default on player, target, focus and party

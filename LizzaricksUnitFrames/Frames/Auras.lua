@@ -23,7 +23,7 @@ ns.Auras = AU
 
 -- Settings keys with auras. Polled units (target of target ...) get no aura
 -- events from the client, so they have none.
-AU.supported = { player = true, pet = true, target = true, focus = true, party = true, partypet = true }
+AU.supported = { player = true, pet = true, target = true, focus = true, party = true, partypet = true, raid = true }
 
 local F = AuraUtil and AuraUtil.AuraFilters or {}
 local HELPFUL, HARMFUL = F.Helpful or "HELPFUL", F.Harmful or "HARMFUL"
@@ -98,6 +98,26 @@ end
 
 AU.CanBuild = function() return canBuild() end
 
+-- Luna's timer colours: yellow, red for the last 5 seconds. The time left
+-- is secret, so the client picks the colour from this step curve.
+local TIMER_YELLOW, TIMER_RED = { 1, 0.82, 0 }, { 1, 0.15, 0.15 }
+local timerCurve
+local function timerColor()
+    if timerCurve ~= nil then return timerCurve or nil end
+    timerCurve = false
+    local prop = Enum.DurationTextBindingProperty and Enum.DurationTextBindingProperty.RemainingDuration
+    if not (prop and C_CurveUtil and C_CurveUtil.CreateColorCurve and CreateColor) then return nil end
+    local ok, c = pcall(C_CurveUtil.CreateColorCurve)
+    if not ok or not c then return nil end
+    if Enum.LuaCurveType then pcall(c.SetType, c, Enum.LuaCurveType.Step) end
+    if not (pcall(c.AddPoint, c, 0, CreateColor(TIMER_RED[1], TIMER_RED[2], TIMER_RED[3], 1))
+        and pcall(c.AddPoint, c, 5, CreateColor(TIMER_YELLOW[1], TIMER_YELLOW[2], TIMER_YELLOW[3], 1))) then
+        return nil
+    end
+    timerCurve = { curve = c, property = prop }
+    return timerCurve
+end
+
 -- ------------------------------------------------------------ buttons --
 
 -- cancel: right click cancels the buff (your own buffs on the player frame)
@@ -143,13 +163,18 @@ local function initializer(db, debuffs, size, cancel)
 
         -- Fonts before the engine is told about the strings: an unstyled
         -- FontString errors inside the engine.
-        local stacks = button:CreateFontString(nil, "OVERLAY")
+        -- Texts on a layer above the swipe, so they keep their full colour
+        -- (the swipe is a child frame and darkens everything of the button).
+        local top = CreateFrame("Frame", nil, button)
+        top:SetAllPoints(button)
+        top:SetFrameLevel(button:GetFrameLevel() + 5)
+        local stacks = top:CreateFontString(nil, "OVERLAY")
         ns.SetFont(stacks, math.max(7, math.floor(size * 0.5)), "OUTLINE")
         stacks:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 1, 0)
         try(button, "SetApplicationCount", stacks, {})
 
         if db.duration then
-            local text = button:CreateFontString(nil, "OVERLAY")
+            local text = top:CreateFontString(nil, "OVERLAY")
             local where = db.durationPosition or "BELOW"
             if where == "INSIDE" then
                 -- in the middle of the icon, a bit larger, above the swipe
@@ -164,8 +189,17 @@ local function initializer(db, debuffs, size, cancel)
                 text:SetPoint("TOP", button, "BOTTOM", 0, 1)
             end
             local f = compactFormatter()
-            if not (f and try(button, "SetDurationText", text, { textFormatter = f })) then
-                try(button, "SetDurationText", text, {})   -- the client's own wording
+            local colors = db.timerColors ~= false and timerColor() or nil
+            local function bind(options)
+                if f then options.textFormatter = f end
+                if colors then options.textColor = colors end
+                return try(button, "SetDurationText", text, options)
+            end
+            if colors then text:SetTextColor(TIMER_YELLOW[1], TIMER_YELLOW[2], TIMER_YELLOW[3]) end
+            -- with colours, then without, then the client's own wording
+            if not bind({}) then
+                colors = nil
+                if not bind({}) then try(button, "SetDurationText", text, {}) end
             end
         end
 
@@ -302,6 +336,21 @@ local function buildContainer(f, db, which)
             and pcall(c.AddAuraGroup, c, key, withExtra(parts, "!" .. PLAYER), group(debuffs, size))
     end
     if which ~= "debuffs" and not add(false) then return nil end
+    -- Your temporary weapon enchants (poisons, sharpening stones, oils) in
+    -- front of the buffs, as in Luna; the client fills them in and keeps them
+    -- in the buff row's flow.
+    local slots = _G.AuraContainerItemEnchantmentSlot
+    if f.key == "player" and which ~= "debuffs" and db.buffs and db.weaponEnchants ~= false and slots then
+        local size = db.size
+        for _, slot in ipairs({ slots.MainHand, slots.OffHand, slots.Ranged }) do
+            try(c, "AddItemEnchantment", slot, { initializeFrame = initializer(db, false, size, false), hidePermanent = true })
+        end
+        try(c, "SetItemEnchantmentLayout", {
+            elementWidth = size,
+            elementHeight = size + ((db.duration and db.durationPosition ~= "INSIDE") and 8 or 0),
+            elementSpacing = db.spacing, lineSpacing = db.spacing,
+        })
+    end
     if which ~= "buffs" and not add(true) then return nil end
     return c
 end
@@ -325,7 +374,7 @@ local function signature(db)
         db.buffFilter, db.debuffFilter, tostring(db.duration), tostring(db.swipe), tostring(db.dispelColors),
         db.buffListMode or "", db.debuffListMode or "", tostring(separate(db)),
         db.biggerBuffs or 0, db.biggerDebuffs or 0, db.durationPosition or "BELOW", ns.Font(),
-        tostring(db.cancelClick ~= false),
+        tostring(db.cancelClick ~= false), tostring(db.timerColors ~= false), tostring(db.weaponEnchants ~= false),
         ns.Filters and ns.Filters.Get(db.buffList) and ns.Filters.Signature(db.buffList) or "",
         ns.Filters and ns.Filters.Get(db.debuffList) and ns.Filters.Signature(db.debuffList) or "",
     }, ":")

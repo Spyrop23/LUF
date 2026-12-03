@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+- Aura timers as in Luna: the time left is yellow and turns red in the last 5 seconds (Auras tab → "Colour the time left", on by default). Times and stack counts now sit above the cooldown swipe, so they keep their full brightness. Thanks to **karrier_user_slouyac50poxg707**!
+- Auras on raid frames: the Raid page has an Auras tab now (off by default; small icons when turned on). Thanks to **Nimbly_Bimbly**!
+- Temporary weapon enchants (poisons, sharpening stones, oils) show in front of the player's buffs, as in Luna (Player → Auras → "Weapon enchants", on by default). Thanks to **Twiz777**!
+- Rested experience on the experience bar, as in Luna: new tag [rested] ("(+4.2K)"); the default experience text is now "[xp][rested] [percxp]" (also in existing profiles that still had the old default). Thanks to **carnage0975**!
+- Dead players and ghosts: their health and power bars are now empty and grey (the game still reported some health and mana for them). Thanks to **karrier_user_slouyac50poxg707**!
+- Fix: 3D portraits could switch to the 2D stand-in although the model had loaded (character models have no file of their own, and right after login loading takes longer). The 2D portrait now only stands in when no model loaded at all. Thanks to **carnage0975**!
+
 ## 0.17.11
 - Border on elite and rare units: Borders tab of each frame → "On elite / rare" (off by default). Elite, rare elite and bosses get a yellow edge, rares a silver one; aggro and mouseover show over it. Thanks to **maTzeprei**!
 - Option to hide the frame names in config mode (Player, Grp 1, Party Targets 1 ...): General → "Frame names in config mode". Thanks to **maTzeprei**!

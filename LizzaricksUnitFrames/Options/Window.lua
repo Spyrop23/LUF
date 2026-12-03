@@ -380,7 +380,14 @@ local function unitTabs(key)
             b:Slider("Icons per row (left/right)", 1, 20, 1, p("auras.perRow"))
             b:Check("Show the time left", p("auras.duration"))
             b:Dropdown("Time left position", TIME_POS, p("auras.durationPosition"))
+            local gtc, stc = p("auras.timerColors")
+            b:Check("Colour the time left (yellow; red in the last 5 seconds)", function() return gtc() ~= false end, stc)
             b:Check("Cooldown swipe on the icon", p("auras.swipe"))
+            if key == "player" then
+                local gwe, swe = p("auras.weaponEnchants")
+                b:Check("Weapon enchants (poisons, sharpening stones ...) before the buffs",
+                    function() return gwe() ~= false end, swe)
+            end
         end)
     end
 
