@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.17.12
 - Aura timers as in Luna: the time left is yellow and turns red in the last 5 seconds (Auras tab → "Colour the time left", on by default). Times and stack counts now sit above the cooldown swipe, so they keep their full brightness. Thanks to **karrier_user_slouyac50poxg707**!
 - Auras on raid frames: the Raid page has an Auras tab now (off by default; small icons when turned on). Thanks to **Nimbly_Bimbly**!
 - Temporary weapon enchants (poisons, sharpening stones, oils) show in front of the player's buffs, as in Luna (Player → Auras → "Weapon enchants", on by default). Thanks to **Twiz777**!
