@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.17.13
 - Fix: a click with Shift, Ctrl or Alt held on a party or raid frame (or any other) selected nothing: the game drops a "target" click with a modifier that has no click binding of its own. These clicks now target the unit too; click casting bindings (Clique, the game's own) still win. Thanks to **user_fxuf2xfsws5djusu**!
 - Ready check on the unit frames, as in Luna: waiting / ready / not ready, kept a few seconds after the check (Indicators → Ready check, on by default). Thanks to **DrGrog**!
 - Auras inside the frame, as in old Luna's raid frames: new position "Inside the frame (bottom)" for buffs and debuffs (Auras tab). Thanks to **user_fxuf2xfsws5djusu**!
