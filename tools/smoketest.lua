@@ -82,6 +82,8 @@ function Widget:SetChecked(c) self.checked = c end
 function Widget:GetChecked() return self.checked end
 function Widget:SetTimerDuration(d) self.duration = d end
 function Widget:SetTexture(t) self.texture = t; return true end
+function Widget:SetAttribute(k, v) self.attrs = self.attrs or {}; self.attrs[k] = v end
+function Widget:GetAttribute(k) return self.attrs and self.attrs[k] end
 function Widget:SetStatusBarColor(r, g, b) self.color = { r, g, b } end
 function Widget:SetVertexColor(r, g, b, a) self.vertexColor = { r, g, b, a } end
 function Widget:SetupMenu(gen) self.menuGen = gen; self:GenerateMenu() end
@@ -165,6 +167,7 @@ CurveConstants = { ScaleTo100 = { curve = true } }
 C_SwingTimer = {}
 C_AddOns = { GetAddOnMetadata = function() return "0.2.0" end }
 C_Timer = { After = function(_, fn) fn() end }
+function GetTime() return 1000 end
 C_CurveUtil = { CreateColorCurve = function()
     local c = { points = {} }
     function c:AddPoint(x, color) table.insert(self.points, { x, color }) end
@@ -1393,6 +1396,63 @@ do
     ns:ApplyKey("player")
     -- raid frames have auras now (off by default, small)
     assert(ns.Auras.supported.raid and ns.db.units.raid.auras.size == 12 and not ns.db.units.raid.auras.buffs, "raid auras")
+end
+
+-- clicks with Shift/Ctrl/Alt target through a macro (the client's click
+-- bindings drop a modified "target" click); a unit change follows, click
+-- casting bindings stay
+do
+    local f = ns.UF.frames.party1
+    assert(f:GetAttribute("*type1") == "target", "plain click targets")
+    for _, m in ipairs({ "shift-", "ctrl-", "alt-", "alt-ctrl-shift-" }) do
+        assert(f:GetAttribute(m .. "type1") == "macro" and f:GetAttribute(m .. "macrotext1") == "/target party1",
+            "modifier click targets: " .. m)
+    end
+    local mt = ns.UF.frames.maintank1
+    if mt then
+        mt:SetAttribute("ctrl-type1", "spell")   -- a click casting binding
+        local unit = mt.realUnit or mt.unit
+        ns.UF.SetUnit(mt, "raid7")
+        assert(mt:GetAttribute("shift-macrotext1") == "/target raid7", "unit change: macro follows")
+        assert(mt:GetAttribute("ctrl-type1") == "spell", "click casting binding kept")
+        ns.UF.SetUnit(mt, unit)
+    end
+end
+
+-- ready check icon: waiting / ready / not ready, kept a few seconds after
+do
+    local pf = ns.UF.frames.player
+    local rc = pf.indicators.icons.readyCheck
+    local status = "waiting"
+    local getStatus = GetReadyCheckStatus
+    GetReadyCheckStatus = function() return status end
+    assert(ns.db.units.player.indicators.readyCheck.enabled, "ready check on by default")
+    fire("READY_CHECK")
+    assert(rc.shown and rc.texture:find("Waiting"), "ready check: waiting")
+    status = "ready"
+    fire("READY_CHECK_CONFIRM", "player")
+    assert(rc.shown and rc.texture:find("Ready$"), "ready check: ready")
+    status = nil
+    fire("READY_CHECK_FINISHED")
+    assert(rc.shown and rc.texture:find("Ready$"), "ready check: the answer stays a few seconds")
+    local getTime = GetTime
+    GetTime = function() return getTime() + 60 end
+    fire("GROUP_ROSTER_UPDATE")
+    assert(not rc.shown, "ready check: gone afterwards")
+    GetTime, GetReadyCheckStatus = getTime, getStatus
+end
+
+-- auras inside the frame (old Luna raid frames): bottom corner, over the bars
+do
+    local tf = ns.UF.frames.target
+    local au = ns.db.units.target.auras
+    local was = au.position
+    au.position = "INSIDE"
+    ns:ApplyKey("target")
+    local pt = tf.auraContainer and tf.auraContainer.point
+    assert(pt and pt[1] == "BOTTOMLEFT" and pt[2] == tf and pt[3] == "BOTTOMLEFT", "auras inside the frame")
+    au.position = was
+    ns:ApplyKey("target")
 end
 
 -- [rested]: the rested experience as in Luna, nothing without rest

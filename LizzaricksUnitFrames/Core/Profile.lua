@@ -72,6 +72,7 @@ local function unitDefaults(o)
             pvp          = { enabled = false, size = 24, point = "RIGHT", x = 0, y = 0 },
             resurrect    = { enabled = true, size = 20, point = "CENTER", x = 0, y = 0 },
             role         = { enabled = true, size = 14, point = "TOPLEFT", x = 4, y = -1 },
+            readyCheck   = { enabled = true, size = 16, point = "CENTER", x = 0, y = 0 },   -- only during a ready check
             elite        = { enabled = false, side = "RIGHT", scale = 1.6 },
         },
         auras     = {

@@ -851,6 +851,21 @@ local function wireEvents(f)
     f.globalEvents = glob
 end
 
+-- Clicks with Shift, Ctrl or Alt. The client's click bindings drop a
+-- "target" click with a modifier that has no click binding of its own, so
+-- such a click selected nothing; a macro is not checked, so these clicks
+-- target the unit through one. Click casting (Clique, the client's own)
+-- sets its bindings over these; a later unit change leaves those alone.
+local MOD_PREFIXES = { "alt-", "ctrl-", "shift-", "alt-ctrl-", "alt-shift-", "ctrl-shift-", "alt-ctrl-shift-" }
+local function setModifierClicks(f, unit, keepOthers)
+    for _, m in ipairs(MOD_PREFIXES) do
+        if not keepOthers or f:GetAttribute(m .. "type1") == "macro" then
+            f:SetAttribute(m .. "type1", "macro")
+            f:SetAttribute(m .. "macrotext1", "/target " .. unit)
+        end
+    end
+end
+
 -- Points a frame at another unit (main tank frames follow the raid roles).
 -- Protected: out of combat only. In config mode the stand-in stays and the
 -- new unit takes over on lock.
@@ -858,6 +873,7 @@ function UF.SetUnit(f, unit)
     local current = f.realUnit or f.unit
     if current == unit then return end
     f:SetAttribute("unit", unit)
+    setModifierClicks(f, unit, true)
     if f.realUnit then f.realUnit = unit else f.unit = unit end
     local ev = f.unitEvents
     ev:UnregisterAllEvents()
@@ -894,6 +910,7 @@ function UF.Create(id, opts)
     f:SetAttribute("unit", unit)
     f:SetAttribute("*type1", "target")
     f:SetAttribute("*type2", "togglemenu")
+    setModifierClicks(f, unit)
 
     buildRegions(f)
     if ns.CastBar then ns.CastBar.Create(f) end

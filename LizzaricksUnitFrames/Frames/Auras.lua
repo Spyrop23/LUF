@@ -236,6 +236,12 @@ local function geometry(f, db, pos, size, grow, limit, dx, dy, gapBelow, gapAbov
     if pos == "TOP" then
         return fromRight and "BOTTOMRIGHT" or "BOTTOMLEFT", fromRight and "TOPRIGHT" or "TOPLEFT",
             dx, 2 + gapAbove + dy, fromRight and "Left" or "Right", "Up", width
+    elseif pos == "INSIDE" then
+        -- in the frame's bottom corner, over the bars, growing up (old Luna's
+        -- raid frames)
+        local corner = fromRight and "BOTTOMRIGHT" or "BOTTOMLEFT"
+        return corner, corner, (fromRight and -1 or 1) + dx, 1 + dy, fromRight and "Left" or "Right", "Up",
+            math.max(1, width - 2)
     elseif pos == "RIGHT" then
         return "TOPLEFT", "TOPRIGHT", 2 + dx, dy, "Right", "Down", db.perRow * (size + spacing)
     elseif pos == "LEFT" then
@@ -257,6 +263,8 @@ local function place(c, f, db, pos, size, grow, limit, dx, dy, gapBelow, gapAbov
     local anchor, rel, x, y, h, v, line = geometry(f, db, pos, size, grow, limit, dx, dy, gapBelow, gapAbove)
     c:ClearAllPoints()
     c:SetPoint(anchor, f, rel, x, y)
+    -- inside the frame: over the bars and texts
+    if pos == "INSIDE" then c:SetFrameLevel(f:GetFrameLevel() + 8) end
     flow(c, anchor, h, v, line)
 end
 
@@ -268,14 +276,17 @@ local function stack(c, buffs, f, db, size)
     local anchor, _, _, _, h, v, line = geometry(f, db, pos, size, db.debuffGrow, db.debuffLimit, 0, 0, 0, 0)
     local dx, dy, gap = db.debuffX or 0, db.debuffY or 0, db.groupGap or 4
     local rel, x, y
-    if pos == "TOP" or pos == "BOTTOM" then
+    if pos == "TOP" or pos == "BOTTOM" or pos == "INSIDE" then
         -- the corner on the side the buffs start from sits at that frame
-        -- edge + buffX; the debuffs may start from the other edge
+        -- edge + buffX; the debuffs may start from the other edge (inside the
+        -- frame the block grows up, as above it)
         local buffsRight, debuffsRight = db.buffGrow == "LEFT", db.debuffGrow == "LEFT"
         local edges = (debuffsRight and 1 or 0) - (buffsRight and 1 or 0)
-        rel = pos .. (buffsRight and "RIGHT" or "LEFT")
+        local up = pos ~= "BOTTOM"
+        rel = (up and "TOP" or "BOTTOM") .. (buffsRight and "RIGHT" or "LEFT")
         x = edges * f.db.width + dx - (db.buffX or 0)
-        y = (pos == "TOP" and gap or -gap) + dy
+        y = (up and gap or -gap) + dy
+        if pos == "INSIDE" then c:SetFrameLevel(f:GetFrameLevel() + 8) end
     else
         rel = pos == "RIGHT" and "BOTTOMLEFT" or "BOTTOMRIGHT"
         x, y = dx - (db.buffX or 0), -gap + dy
@@ -438,6 +449,9 @@ function AU.Preview(f, on, geoBuffs, geoDebuffs, stacked)
     end
     if not p then
         p = { buffs = CreateFrame("Frame", nil, f), debuffs = CreateFrame("Frame", nil, f) }
+        -- above the bars, for blocks inside the frame
+        p.buffs:SetFrameLevel(f:GetFrameLevel() + 8)
+        p.debuffs:SetFrameLevel(f:GetFrameLevel() + 8)
         f.auraPreview = p
     end
     -- the real rows step aside meanwhile

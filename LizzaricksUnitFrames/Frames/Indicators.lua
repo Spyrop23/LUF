@@ -34,12 +34,17 @@ IN.KINDS = {
     { "pvp", "Player vs. Player" },
     { "resurrect", "Resurrections" },
     { "role", "Role (tank, healer, damage)" },
+    { "readyCheck", "Ready check" },
 }
 
 local RAID_ICONS = "Interface\\TargetingFrame\\UI-RaidTargetingIcons"
 local MASTER_LOOTER = "Interface\\GroupFrame\\UI-Group-MasterLooter"
 local ASSISTANT = "Interface\\GroupFrame\\UI-Group-AssistantIcon"
 local CLASS_ATLAS = "UI-HUD-UnitFrame-Player-Portrait-ClassIcon-"
+local READY = { ready = "Interface\\RaidFrame\\ReadyCheck-Ready",
+    notready = "Interface\\RaidFrame\\ReadyCheck-NotReady", waiting = "Interface\\RaidFrame\\ReadyCheck-Waiting" }
+local READY_LINGER = 8   -- seconds the answers stay after the check, as Blizzard's frames do
+local readyUntil = 0
 local ROLE_ATLAS = { TANK = "roleicon-tiny-tank", HEALER = "roleicon-tiny-healer", DAMAGER = "roleicon-tiny-dps" }
 
 local function try(obj, method, ...)
@@ -89,6 +94,7 @@ function IN.Create(f)
     icons.role:SetAtlas(ROLE_ATLAS.TANK)
     icons.pvp:SetAtlas("UI-HUD-UnitFrame-Player-PVP-FFAIcon")
     icons.class:SetAtlas(CLASS_ATLAS .. "Warrior")
+    icons.readyCheck:SetTexture(READY.ready)
     icons.elite = holder:CreateTexture(nil, "ARTWORK")
     icons.elite:Hide()
     f.indicators = { holder = holder, icons = icons }
@@ -217,6 +223,26 @@ function UPDATE.role(tex, unit)
     tex:Show()
 end
 
+-- Ready check: waiting / ready / not ready; after the check the answers stay
+-- a few seconds (no answer counts as not ready then).
+function UPDATE.readyCheck(tex, unit)
+    local status = call(GetReadyCheckStatus, unit)
+    if not ns.CanRead(status) then status = nil end
+    if status then
+        tex.readyStatus = status
+    elseif GetTime() < readyUntil then
+        status = tex.readyStatus
+        if status == "waiting" then status = "notready" end
+    else
+        tex.readyStatus = nil
+    end
+    local file = status and READY[status]
+    if not file then tex:Hide() return end
+    tex:SetTexture(file)
+    tex:SetAlpha(1)
+    tex:Show()
+end
+
 function UPDATE.resurrect(tex, unit)
     showIf(tex, call(UnitHasIncomingResurrection, unit))
 end
@@ -286,7 +312,12 @@ local function updateAll()
     end
 end
 
-for _, event in ipairs({ "RAID_TARGET_UPDATE", "GROUP_ROSTER_UPDATE", "PARTY_LEADER_CHANGED",
+ns:RegisterEvent("READY_CHECK_FINISHED", function()
+    readyUntil = GetTime() + READY_LINGER
+    updateAll()
+    if C_Timer then C_Timer.After(READY_LINGER + 0.1, updateAll) end
+end)
+for _, event in ipairs({ "READY_CHECK", "READY_CHECK_CONFIRM", "RAID_TARGET_UPDATE", "GROUP_ROSTER_UPDATE", "PARTY_LEADER_CHANGED",
     "PARTY_LOOT_METHOD_CHANGED", "UNIT_FACTION", "PLAYER_FLAGS_CHANGED", "INCOMING_RESURRECT_CHANGED",
     "UNIT_CLASSIFICATION_CHANGED", "PLAYER_ROLES_ASSIGNED" }) do
     ns:RegisterEvent(event, updateAll)

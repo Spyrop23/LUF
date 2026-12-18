@@ -56,7 +56,7 @@ local SIDES = { { "LEFT", "Left" }, { "RIGHT", "Right" } }
 local CAST_POS = { { "BELOW", "Below the frame" }, { "ABOVE", "Above the frame" } }
 local BAR_LABELS = { healthBar = "Health bar", powerBar = "Power bar", druidBar = "Druid mana bar", xpBar = "Experience bar", emptyBar = "Empty bar" }
 local RAID_DIRECTIONS = { { "DOWN", "Below each other (columns)" }, { "RIGHT", "Next to each other (rows)" } }
-local AURA_POS = { { "BOTTOM", "Below the frame" }, { "TOP", "Above the frame" },
+local AURA_POS = { { "BOTTOM", "Below the frame" }, { "TOP", "Above the frame" }, { "INSIDE", "Inside the frame (bottom)" },
     { "RIGHT", "Right of the frame" }, { "LEFT", "Left of the frame" } }
 local FONT_OUTLINES = { { "NONE", "None" }, { "OUTLINE", "Thin" }, { "THICKOUTLINE", "Thick" } }
 local TIME_POS = { { "BELOW", "Below the icon" }, { "INSIDE", "In the icon" }, { "ABOVE", "Above the icon" } }
